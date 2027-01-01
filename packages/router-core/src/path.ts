@@ -8,7 +8,7 @@ import type { SieveCache } from './sieve-cache'
 import type { DynamicPathSegment } from './new-process-route-tree'
 import type { AnyRoute } from './route'
 
-/** Join path segments, cleaning duplicate slashes between parts. */
+/** Join path segments, cleaning duplicate slashes between path parts. */
 export function joinPaths(paths: Array<string | undefined>) {
   return cleanPath(
     paths
