@@ -74,7 +74,7 @@ jobs:
         run: pnpm --filter tanstack-router-e2e-react-basic-file-based exec playwright install-deps chromium-headless-shell
       - name: Run sfci v2 on Playwright E2E
         id: sfci
-        uses: TheConnMan/sfci@ef5fef540f2fa238f4992de5dd7940d22b0818dc
+        uses: TheConnMan/sfci@1e36f1d385a226a42c8b09f549b0ad2fd895f750
         env:
           PROOF_DUMMY_SECRET_TOKEN: "never-leak-this-dummy-ci-secret-4a"
         with:
@@ -82,7 +82,7 @@ jobs:
           scope: e2e/react-router/basic-file-based
           mode: auto
           playwright-args: "--project=chromium"
-          cache-key-prefix: sfci-v4-proof-r3
+          cache-key-prefix: sfci-v4-proof-r4
           hmac-key: "sfci-e2e-proof-public-hmac-key-32bytes-long"
       - name: Verify outputs and zero leaked secrets in cached graph
         if: always()
@@ -148,7 +148,7 @@ jobs:
         run: pnpm --filter tanstack-router-e2e-react-basic-file-based exec playwright install-deps chromium-headless-shell
       - name: Run sfci v2 audit mode (same engine as merge_group)
         id: audit
-        uses: TheConnMan/sfci@ef5fef540f2fa238f4992de5dd7940d22b0818dc
+        uses: TheConnMan/sfci@1e36f1d385a226a42c8b09f549b0ad2fd895f750
         env:
           PROOF_DUMMY_SECRET_TOKEN: "never-leak-this-dummy-ci-secret-4a"
         with:
@@ -156,7 +156,7 @@ jobs:
           scope: e2e/react-router/basic-file-based
           mode: audit
           playwright-args: "--project=chromium"
-          cache-key-prefix: sfci-v4-proof-r3
+          cache-key-prefix: sfci-v4-proof-r4
           hmac-key: "sfci-e2e-proof-public-hmac-key-32bytes-long"
       - name: Print audit outputs and verify zero secrets
         if: always()
