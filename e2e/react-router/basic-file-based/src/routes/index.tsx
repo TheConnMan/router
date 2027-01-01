@@ -5,6 +5,7 @@ export const Route = createFileRoute('/')({
   component: Home,
 })
 
+// sfci replay clean comment
 function Home() {
   return (
     <div className="p-2">
