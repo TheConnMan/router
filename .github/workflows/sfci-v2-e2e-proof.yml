@@ -1,0 +1,173 @@
+name: sfci v2 Playwright E2E Proof
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline-e2e:
+    name: Baseline Playwright E2E (no sfci)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install workspace deps
+        run: pnpm install --filter tanstack-router-e2e-react-basic-file-based... --frozen-lockfile
+      - name: Build workspace packages
+        run: pnpm --filter tanstack-router-e2e-react-basic-file-based^... build
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Playwright Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter tanstack-router-e2e-react-basic-file-based exec playwright install --with-deps chromium-headless-shell
+      - name: Install Playwright OS deps (on cache hit)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter tanstack-router-e2e-react-basic-file-based exec playwright install-deps chromium-headless-shell
+      - name: Run full Playwright suite (uninstrumented baseline)
+        run: pnpm --filter tanstack-router-e2e-react-basic-file-based exec playwright test --project=chromium
+
+  sfci-e2e:
+    name: sfci v2 Playwright E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install workspace deps
+        run: pnpm install --filter tanstack-router-e2e-react-basic-file-based... --frozen-lockfile
+      - name: Build workspace packages
+        run: pnpm --filter tanstack-router-e2e-react-basic-file-based^... build
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Playwright Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter tanstack-router-e2e-react-basic-file-based exec playwright install --with-deps chromium-headless-shell
+      - name: Install Playwright OS deps (on cache hit)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter tanstack-router-e2e-react-basic-file-based exec playwright install-deps chromium-headless-shell
+      - name: Run sfci v2 on Playwright E2E
+        id: sfci
+        uses: TheConnMan/sfci@24b8294490c00dfb915c00b4d0ab31861687abf2
+        env:
+          PROOF_DUMMY_SECRET_TOKEN: "never-leak-this-dummy-ci-secret-4a"
+        with:
+          language: playwright
+          scope: e2e/react-router/basic-file-based
+          mode: auto
+          playwright-args: "--project=chromium"
+          cache-key-prefix: sfci-v4-proof
+          hmac-key: "sfci-e2e-proof-public-hmac-key-32bytes-long"
+      - name: Verify outputs and zero leaked secrets in cached graph
+        if: always()
+        shell: bash
+        run: |
+          echo "mode=${{ steps.sfci.outputs.mode }}"
+          echo "run-all=${{ steps.sfci.outputs.run-all }}"
+          echo "total-tests=${{ steps.sfci.outputs.total-tests }}"
+          echo "selected-tests=${{ steps.sfci.outputs.selected-tests }}"
+          echo "skipped-tests=${{ steps.sfci.outputs.skipped-tests }}"
+          echo "skip-pct=${{ steps.sfci.outputs.skip-pct }}"
+          echo "wall-seconds=${{ steps.sfci.outputs.wall-seconds }}"
+          echo "audit-escapes=${{ steps.sfci.outputs.audit-escapes }}"
+          echo "audit-passed=${{ steps.sfci.outputs.audit-passed }}"
+          GRAPH="e2e/react-router/basic-file-based/.sfci/graph.json"
+          if [ -f "$GRAPH" ]; then
+            if grep -q "never-leak-this-dummy-ci-secret-4a" "$GRAPH"; then
+              echo "::error::Plaintext ambient secret leaked into cached graph!"
+              exit 1
+            fi
+            if grep -q "sfci-e2e-proof-public-hmac-key-32bytes-long" "$GRAPH"; then
+              echo "::error::Plaintext SFCI_HMAC_KEY leaked into cached graph!"
+              exit 1
+            fi
+            python3 -c '
+          import json
+          g = json.load(open("e2e/react-router/basic-file-based/.sfci/graph.json"))
+          assert "envHmacKey" not in g, "envHmacKey present!"
+          assert "PROOF_DUMMY_SECRET_TOKEN" not in g.get("envSnapshot", {}), "secret in envSnapshot!"
+          print("Zero leaked secrets verified in cached graph:", len(g["tests"]), "tests")
+          '
+          fi
+
+  sfci-e2e-audit:
+    name: sfci v2 Merge-Queue Audit Proof
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install workspace deps
+        run: pnpm install --filter tanstack-router-e2e-react-basic-file-based... --frozen-lockfile
+      - name: Build workspace packages
+        run: pnpm --filter tanstack-router-e2e-react-basic-file-based^... build
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Playwright Chromium
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter tanstack-router-e2e-react-basic-file-based exec playwright install --with-deps chromium-headless-shell
+      - name: Install Playwright OS deps (on cache hit)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter tanstack-router-e2e-react-basic-file-based exec playwright install-deps chromium-headless-shell
+      - name: Run sfci v2 audit mode (same engine as merge_group)
+        id: audit
+        uses: TheConnMan/sfci@24b8294490c00dfb915c00b4d0ab31861687abf2
+        env:
+          PROOF_DUMMY_SECRET_TOKEN: "never-leak-this-dummy-ci-secret-4a"
+        with:
+          language: playwright
+          scope: e2e/react-router/basic-file-based
+          mode: audit
+          playwright-args: "--project=chromium"
+          cache-key-prefix: sfci-v4-proof
+          hmac-key: "sfci-e2e-proof-public-hmac-key-32bytes-long"
+      - name: Print audit outputs and verify zero secrets
+        if: always()
+        shell: bash
+        run: |
+          echo "audit-escapes=${{ steps.audit.outputs.audit-escapes }}"
+          echo "audit-passed=${{ steps.audit.outputs.audit-passed }}"
+          echo "wall-seconds=${{ steps.audit.outputs.wall-seconds }}"
+          GRAPH="e2e/react-router/basic-file-based/.sfci/graph.json"
+          if [ -f "$GRAPH" ]; then
+            ! grep -q "never-leak-this-dummy-ci-secret-4a" "$GRAPH"
+            ! grep -q "sfci-e2e-proof-public-hmac-key-32bytes-long" "$GRAPH"
+            echo "Audit cached graph secret non-leak verified."
+          fi
